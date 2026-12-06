@@ -95,8 +95,8 @@ export function Header() {
         className="fixed inset-x-0 top-0 z-50"
       >
         <div
-          className={`absolute inset-0 -z-10 border-b transition-[background-color,border-color,backdrop-filter] duration-500 ${
-            solid && !open ? "border-white/[0.06] bg-ink/70 backdrop-blur-xl" : "border-transparent bg-transparent"
+          className={`absolute inset-0 -z-10 border-b transition-[background-color,border-color] duration-500 ${
+            solid && !open ? "border-white/[0.06] bg-ink/90" : "border-transparent bg-transparent"
           }`}
         />
         <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-5 sm:px-8 md:h-20 md:px-10">

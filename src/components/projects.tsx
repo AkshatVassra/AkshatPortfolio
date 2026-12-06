@@ -92,14 +92,14 @@ function ProjectVisual({ index, link }: { index: number; link: string }) {
       />
       {/* orbit rings */}
       <div className="absolute right-[-12cqw] top-[-14cqw] -z-10 size-[72cqw] rounded-full border border-white/10" />
-      <div className="absolute right-[-4cqw] top-[-6cqw] -z-10 size-[56cqw] animate-[spin_40s_linear_infinite] rounded-full border border-dashed border-primary/35" />
+      <div className="absolute right-[-4cqw] top-[-6cqw] -z-10 size-[56cqw] rounded-full border border-dashed border-primary/35" />
       <div className="absolute right-[6cqw] top-[4cqw] -z-10 size-[36cqw] rounded-full border border-white/[0.07] bg-[radial-gradient(circle_at_30%_30%,oklch(1_0_0/0.08),transparent_60%)] transition-transform duration-[1.4s] ease-out-expo group-hover:scale-110" />
 
       <span className="absolute bottom-[-0.12em] left-[0.04em] select-none font-display text-[44cqw] font-bold leading-[0.8] tracking-[-0.08em] text-outline transition-[-webkit-text-stroke-color] duration-700 group-hover:[-webkit-text-stroke-color:oklch(0.62_0.25_28)]">
         {String(index + 1).padStart(2, "0")}
       </span>
 
-      <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full border border-white/10 bg-ink/70 px-3 py-1.5 backdrop-blur-md sm:left-5 sm:top-5">
+      <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full border border-white/10 bg-ink/90 px-3 py-1.5 sm:left-5 sm:top-5">
         <span className="flex gap-1">
           <span className="size-1.5 rounded-full bg-primary" />
           <span className="size-1.5 rounded-full bg-white/30" />
@@ -107,8 +107,8 @@ function ProjectVisual({ index, link }: { index: number; link: string }) {
         </span>
         <span className="max-w-[46cqw] truncate font-mono text-[11px] text-foreground/80">{domain}</span>
       </div>
-      <span className="absolute bottom-4 right-4 flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-foreground/70 backdrop-blur-md sm:bottom-5 sm:right-5">
-        <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+      <span className="absolute bottom-4 right-4 flex items-center gap-2 rounded-full border border-white/10 bg-ink/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-foreground/70 sm:bottom-5 sm:right-5">
+        <span className="size-1.5 rounded-full bg-primary" />
         Live
       </span>
     </div>
@@ -145,7 +145,7 @@ function ProjectCard({
         data-cursor="view"
         data-cursor-label="Visit"
         style={desktop ? { scale } : undefined}
-        className="group relative grid origin-top gap-6 md:min-h-[min(74vh,700px)] overflow-hidden rounded-[1.75rem] border border-white/10 bg-[linear-gradient(160deg,oklch(0.19_0.003_286),oklch(0.13_0.002_286))] p-4 shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.8)] sm:p-6 md:grid-cols-12 md:gap-10 md:p-8"
+        className="group relative grid origin-top gap-6 will-change-transform [backface-visibility:hidden] [contain:layout_paint] md:min-h-[min(74vh,700px)] overflow-hidden rounded-[1.75rem] border border-white/10 bg-[linear-gradient(160deg,oklch(0.19_0.003_286),oklch(0.13_0.002_286))] p-4 shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.8)] sm:p-6 md:grid-cols-12 md:gap-10 md:p-8"
       >
         <div className="flex flex-col p-2 sm:p-3 md:col-span-6 md:py-4 lg:col-span-5">
           <div className="flex items-center gap-3">
@@ -189,7 +189,7 @@ function ProjectCard({
         </div>
 
         {desktop && (
-          <motion.span aria-hidden="true" style={{ opacity: dim }} className="pointer-events-none absolute inset-0 bg-ink" />
+          <motion.span aria-hidden="true" style={{ opacity: dim }} className="pointer-events-none absolute inset-0 bg-ink will-change-[opacity]" />
         )}
       </motion.a>
     </div>
