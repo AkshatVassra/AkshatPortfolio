@@ -1,16 +1,27 @@
-'use client';
+import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUpRight, Check, Loader2 } from "lucide-react";
+import emailjs from "@emailjs/browser";
+import { EASE, Magnetic, Reveal, SplitText, Stagger, fadeUpChild } from "@/components/motion/reveal";
+import { RollText, SectionLabel } from "@/components/site/primitives";
 
-import { motion } from 'framer-motion';
-import { Mail, Linkedin, Github, ArrowRight, Loader2 } from 'lucide-react';
-import { useState } from 'react';
-import emailjs from '@emailjs/browser';
+const EMAILJS_SERVICE_ID = "service_zph8n7k";
+const EMAILJS_TEMPLATE_ID = "template_9gyh3ks";
+const EMAILJS_PUBLIC_KEY = "UNAHfffXfh862q9tc";
+const EMAIL = "akshatvassra456@gmail.com";
 
-const EMAILJS_SERVICE_ID = 'service_zph8n7k';
-const EMAILJS_TEMPLATE_ID = 'template_9gyh3ks';
-const EMAILJS_PUBLIC_KEY = 'UNAHfffXfh862q9tc';
+const LINKS = [
+  { label: "LinkedIn", handle: "akshat-vassra-0877a2235", href: "https://www.linkedin.com/in/akshat-vassra-0877a2235" },
+  { label: "GitHub", handle: "github.com/AkshatVassra", href: "https://github.com/AkshatVassra" },
+];
+
+const FIELDS = [
+  { id: "name", label: "What's your name?", type: "text", placeholder: "Jane Doe", autoComplete: "name" },
+  { id: "email", label: "Your email", type: "email", placeholder: "jane@company.com", autoComplete: "email" },
+] as const;
 
 export function Contact() {
-  const [formData, setFormData] = useState({ name: '', email: '', message: '' });
+  const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,229 +38,155 @@ export function Contact() {
           from_name: formData.name,
           from_email: formData.email,
           message: formData.message,
-          to_email: 'akshatvassra456@gmail.com',
+          to_email: EMAIL,
           reply_to: formData.email,
         },
-        { publicKey: EMAILJS_PUBLIC_KEY }
+        { publicKey: EMAILJS_PUBLIC_KEY },
       );
       setSubmitted(true);
-      setFormData({ name: '', email: '', message: '' });
+      setFormData({ name: "", email: "", message: "" });
       setTimeout(() => setSubmitted(false), 4000);
-    } catch (err: any) {
-      setError('Failed to send. Please try again or email me directly.');
+    } catch {
+      setError("Failed to send. Please try again or email me directly.");
     } finally {
       setSending(false);
     }
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-        delayChildren: 0.2,
-      },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6 },
-    },
-  };
+  const inputCls =
+    "peer w-full border-0 border-b border-white/15 bg-transparent px-0 py-4 font-display text-xl tracking-tight text-foreground placeholder:text-foreground/25 transition-colors duration-500 focus:border-primary focus:outline-none sm:text-2xl";
 
   return (
-    <section id="contact" className="py-24 px-6 relative overflow-hidden">
-      {/* Background Elements */}
-      <div className="absolute inset-0 opacity-20">
-        <motion.div
-          animate={{ y: [0, -20, 0] }}
-          transition={{ duration: 8, repeat: Infinity }}
-          className="absolute top-0 right-0 w-96 h-96 bg-primary rounded-full mix-blend-multiply filter blur-3xl"
+    <section id="contact" className="relative px-5 py-24 sm:px-8 md:px-10 md:py-40">
+      <div className="mx-auto max-w-[1600px]">
+        <SectionLabel index="05" title="Contact" />
+
+        <SplitText
+          as="h2"
+          className="mt-12 font-display text-[clamp(3rem,10.5vw,10rem)] font-semibold uppercase leading-[0.88] tracking-[-0.055em] md:mt-20"
+          parts={[{ text: "Let's build something", className: "text-silver" }, { text: "great.", className: "text-primary" }]}
         />
-      </div>
 
-      <div className="max-w-4xl mx-auto relative z-10">
-        {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center mb-16"
-        >
-          <h2 className="text-5xl font-bold mb-4">
-            Let&apos;s <span className="text-accent">Build Something</span> Great
-          </h2>
-          <p className="text-foreground-secondary text-lg">
-            Have a project in mind? Let&apos;s collaborate and create something amazing together.
-          </p>
-        </motion.div>
-
-        {/* Content Grid */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          className="grid md:grid-cols-2 gap-12"
-        >
-          {/* Contact Info */}
-          <motion.div variants={itemVariants} className="space-y-8">
-            <div>
-              <h3 className="text-2xl font-bold mb-6 text-foreground">Get in Touch</h3>
-              <p className="text-foreground-secondary leading-relaxed mb-8">
-                I&apos;m always interested in hearing about new projects and opportunities. Whether you have a question or just want to say hello, feel free to reach out!
+        <div className="mt-16 grid gap-16 md:mt-24 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-5">
+            <Reveal>
+              <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
+                Have a project in mind? I&apos;m always interested in new projects and opportunities — whether you
+                have a question or just want to say hello.
               </p>
-            </div>
+            </Reveal>
 
-            {/* Contact Methods */}
-            <div className="space-y-4">
-              <motion.a
-                href="mailto:akshatvassra456@gmail.com"
-                whileHover={{ x: 10 }}
-                className="flex items-center gap-4 p-4 rounded-lg bg-background-secondary border border-primary/30 hover:border-accent hover:bg-background-tertiary transition-all group"
+            <Reveal delay={0.1} className="mt-10">
+              <p className="eyebrow">Email</p>
+              <a
+                href={`mailto:${EMAIL}`}
+                className="group mt-3 inline-block break-words font-display text-[clamp(1.15rem,2.3vw,2.2rem)] font-medium tracking-tight"
               >
-                <div className="p-3 bg-primary/20 rounded-lg group-hover:bg-accent/20 transition-all">
-                  <Mail className="text-primary group-hover:text-accent transition-colors" size={24} />
-                </div>
-                <div>
-                  <p className="text-sm text-foreground-tertiary">Email</p>
-                  <p className="text-foreground font-medium">akshatvassra456@gmail.com</p>
-                </div>
-              </motion.a>
+                <span className="bg-[linear-gradient(var(--color-primary),var(--color-primary))] bg-[length:0%_2px] bg-left-bottom bg-no-repeat pb-1 transition-[background-size,color] duration-700 ease-out-expo group-hover:bg-[length:100%_2px] group-hover:text-primary">
+                  {EMAIL}
+                </span>
+              </a>
+            </Reveal>
 
-              <motion.a
-                href="https://www.linkedin.com/in/akshat-vassra-0877a2235"
-                target="_blank"
-                rel="noopener noreferrer"
-                whileHover={{ x: 10 }}
-                className="flex items-center gap-4 p-4 rounded-lg bg-background-secondary border border-primary/30 hover:border-accent hover:bg-background-tertiary transition-all group"
-              >
-                <div className="p-3 bg-primary/20 rounded-lg group-hover:bg-accent/20 transition-all">
-                  <Linkedin className="text-primary group-hover:text-accent transition-colors" size={24} />
-                </div>
-                <div>
-                  <p className="text-sm text-foreground-tertiary">LinkedIn</p>
-                  <p className="text-foreground font-medium">akshat-vassra-0877a2235</p>
-                </div>
-              </motion.a>
-
-              <motion.a
-                href="https://github.com/AkshatVassra"
-                target="_blank"
-                rel="noopener noreferrer"
-                whileHover={{ x: 10 }}
-                className="flex items-center gap-4 p-4 rounded-lg bg-background-secondary border border-primary/30 hover:border-accent hover:bg-background-tertiary transition-all group"
-              >
-                <div className="p-3 bg-primary/20 rounded-lg group-hover:bg-accent/20 transition-all">
-                  <Github className="text-primary group-hover:text-accent transition-colors" size={24} />
-                </div>
-                <div>
-                  <p className="text-sm text-foreground-tertiary">GitHub</p>
-                  <p className="text-foreground font-medium">github.com/AkshatVassra</p>
-                </div>
-              </motion.a>
-            </div>
-          </motion.div>
-
-          {/* Contact Form */}
-          <motion.div variants={itemVariants}>
-            <form
-              onSubmit={handleSubmit}
-              className="space-y-6 p-8 bg-gradient-to-br from-background-secondary to-background border border-primary/30 rounded-2xl"
-            >
-              {/* Name Input */}
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-2">Name</label>
-                <motion.input
-                  type="text"
-                  placeholder="Your name"
-                  value={formData.name}
-                  onChange={(e: any) => setFormData({ ...formData, name: e.target.value })}
-                  whileFocus={{ scale: 1.02 }}
-                  className="w-full px-4 py-3 bg-background border border-border rounded-lg text-foreground placeholder-foreground-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all"
-                  required
-                />
-              </div>
-
-              {/* Email Input */}
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-2">Email</label>
-                <motion.input
-                  type="email"
-                  placeholder="your@email.com"
-                  value={formData.email}
-                  onChange={(e: any) => setFormData({ ...formData, email: e.target.value })}
-                  whileFocus={{ scale: 1.02 }}
-                  className="w-full px-4 py-3 bg-background border border-border rounded-lg text-foreground placeholder-foreground-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all"
-                  required
-                />
-              </div>
-
-              {/* Message Input */}
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-2">Message</label>
-                <motion.textarea
-                  placeholder="Your message here..."
-                  rows={5}
-                  value={formData.message}
-                  onChange={(e: any) => setFormData({ ...formData, message: e.target.value })}
-                  whileFocus={{ scale: 1.02 }}
-                  className="w-full px-4 py-3 bg-background border border-border rounded-lg text-foreground placeholder-foreground-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all resize-none"
-                  required
-                />
-              </div>
-
-              {/* Error Message */}
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg px-4 py-2"
+            <Stagger className="mt-10 border-t border-white/10" delay={0.15}>
+              {LINKS.map((l) => (
+                <motion.a
+                  key={l.label}
+                  variants={fadeUpChild}
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group relative isolate flex items-center justify-between overflow-hidden border-b border-white/10 px-1 py-5"
                 >
-                  {error}
-                </motion.div>
-              )}
+                  <span className="absolute inset-0 -z-10 origin-bottom scale-y-0 bg-primary transition-transform duration-700 ease-out-expo group-hover:scale-y-100" />
+                  <span className="flex flex-col transition-transform duration-500 ease-out-expo group-hover:translate-x-3">
+                    <span className="font-display text-2xl font-medium tracking-tight">{l.label}</span>
+                    <span className="text-sm text-muted-foreground transition-colors group-hover:text-white/80">{l.handle}</span>
+                  </span>
+                  <ArrowUpRight className="mr-2 transition-transform duration-500 ease-out-expo group-hover:rotate-45" />
+                </motion.a>
+              ))}
+            </Stagger>
+          </div>
 
-              {/* Submit Button */}
-              <motion.button
-                type="submit"
-                disabled={sending || submitted}
-                whileHover={{ scale: sending ? 1 : 1.05 }}
-                whileTap={{ scale: sending ? 1 : 0.95 }}
-                className={`w-full py-3 px-6 rounded-lg font-medium flex items-center justify-center gap-2 transition-all disabled:opacity-80 ${
-                  submitted
-                    ? 'bg-green-500 text-white'
-                    : 'bg-gradient-to-r from-primary to-accent text-white hover:shadow-lg hover:shadow-primary/50'
-                }`}
-              >
-                {sending ? (
-                  <>
-                    <Loader2 size={18} className="animate-spin" />
-                    <span>Sending...</span>
-                  </>
-                ) : submitted ? (
-                  <motion.span
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="flex items-center gap-2"
+          <Reveal className="lg:col-span-6 lg:col-start-7" delay={0.1}>
+            <form onSubmit={handleSubmit} className="space-y-10">
+              {FIELDS.map((f, i) => (
+                <div key={f.id}>
+                  <label htmlFor={`f-${f.id}`} className="eyebrow flex gap-3">
+                    <span className="text-primary">0{i + 1}</span>
+                    {f.label}
+                  </label>
+                  <input
+                    id={`f-${f.id}`}
+                    type={f.type}
+                    autoComplete={f.autoComplete}
+                    placeholder={f.placeholder}
+                    value={formData[f.id]}
+                    onChange={(e) => setFormData({ ...formData, [f.id]: e.target.value })}
+                    className={inputCls}
+                    required
+                  />
+                </div>
+              ))}
+              <div>
+                <label htmlFor="f-message" className="eyebrow flex gap-3">
+                  <span className="text-primary">03</span>
+                  Tell me about your project
+                </label>
+                <textarea
+                  id="f-message"
+                  rows={4}
+                  placeholder="Hello Akshat, can you help me with…"
+                  value={formData.message}
+                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                  className={`${inputCls} resize-none`}
+                  required
+                />
+              </div>
+
+              <AnimatePresence>
+                {error && (
+                  <motion.p
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    role="alert"
+                    className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-red-300"
                   >
-                    <span>✓ Message Sent!</span>
-                  </motion.span>
-                ) : (
-                  <>
-                    <span>Send Message</span>
-                    <ArrowRight size={18} />
-                  </>
+                    {error}
+                  </motion.p>
                 )}
-              </motion.button>
+              </AnimatePresence>
+
+              <Magnetic strength={0.2}>
+                <button
+                  type="submit"
+                  disabled={sending || submitted}
+                  className={`group/roll relative isolate flex items-center gap-4 overflow-hidden rounded-full py-2 pl-7 pr-2 text-base font-medium transition-colors duration-500 disabled:cursor-default ${
+                    submitted ? "bg-white text-ink" : "bg-primary text-white hover:text-ink"
+                  }`}
+                >
+                  <span className="absolute inset-0 -z-10 translate-y-full rounded-[50%_50%_0_0/40%_40%_0_0] bg-white transition-[transform,border-radius] duration-700 ease-out-expo group-hover/roll:translate-y-0 group-hover/roll:rounded-none" />
+                  <RollText>{sending ? "Sending…" : submitted ? "Message sent!" : "Send message"}</RollText>
+                  <span className="grid size-12 place-items-center rounded-full bg-ink text-white">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={sending ? "s" : submitted ? "d" : "i"}
+                        initial={{ opacity: 0, scale: 0.6 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.6 }}
+                        transition={{ duration: 0.3, ease: EASE }}
+                      >
+                        {sending ? <Loader2 size={18} className="animate-spin" /> : submitted ? <Check size={18} /> : <ArrowUpRight size={18} />}
+                      </motion.span>
+                    </AnimatePresence>
+                  </span>
+                </button>
+              </Magnetic>
             </form>
-          </motion.div>
-        </motion.div>
+          </Reveal>
+        </div>
       </div>
     </section>
   );

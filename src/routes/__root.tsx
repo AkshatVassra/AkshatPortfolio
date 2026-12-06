@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
+import displayFont from "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url";
 
 function NotFoundComponent() {
   return (
@@ -71,21 +72,32 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "MyPortfolio" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "MyPortfolio" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { title: "Akshat Vassra — Full Stack Engineer & AI/ML Developer" },
+      {
+        name: "description",
+        content:
+          "Portfolio of Akshat Vassra, a Full Stack Engineer and AI/ML enthusiast building scalable web apps, AI-powered platforms and production-ready products.",
+      },
+      { name: "author", content: "Akshat Vassra" },
+      { name: "theme-color", content: "#050505" },
+      { property: "og:title", content: "Akshat Vassra — Full Stack Engineer & AI/ML Developer" },
+      {
+        property: "og:description",
+        content: "Scalable web apps, AI-powered platforms and production-ready digital products.",
+      },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
+      { property: "og:image", content: "/akshat.jpg" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "preload", href: displayFont, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+      { rel: "preload", href: "/frames/lg/044.webp", as: "image", type: "image/webp", media: "(min-width: 768px)" },
+      { rel: "preload", href: "/frames/sm/022.webp", as: "image", type: "image/webp", media: "(max-width: 767px)" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/favicon.png" },
     ],
@@ -98,7 +110,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="bg-ink">
       <head>
         <HeadContent />
       </head>

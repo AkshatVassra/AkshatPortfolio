@@ -1,252 +1,172 @@
-'use client';
+import { useEffect, useRef } from "react";
 
-import { useEffect, useRef } from 'react';
+/**
+ * Scroll-scrubbed background built from pre-extracted WebP frames.
+ *
+ * Seeking an MP4 on scroll is janky (that clip had a single keyframe), so
+ * frames are drawn onto a canvas instead. Phones and Save-Data users get a
+ * half-resolution, half-framerate set (~1.2 MB instead of ~3.8 MB).
+ * Frames start loading only after the page is interactive, so they never
+ * compete with first paint.
+ */
+const SETS = {
+  lg: { dir: "/frames/lg", count: 216, w: 1280, h: 720, start: 43 },
+  sm: { dir: "/frames/sm", count: 108, w: 854, h: 480, start: 21 },
+} as const;
+const EASE = 0.2; // Lenis already smooths the scroll; this only bridges frame steps
+const DIM_ZONE = 0.12; // the scene darkens over the first 12% of the page for text legibility
+const CONCURRENCY = 6;
+
+const src = (dir: string, i: number) => `${dir}/${String(i + 1).padStart(3, "0")}.webp`;
 
 export function ScrollVideoBackground() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const wallpaperRef = useRef<HTMLDivElement>(null);
-  const videoWrapRef = useRef<HTMLDivElement>(null);
-  const rafRef = useRef<number | null>(null);
-  const targetTimeRef = useRef(0);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dimRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const video = videoRef.current;
-    const wallpaper = wallpaperRef.current;
-    const videoWrap = videoWrapRef.current;
-    if (!video || !wallpaper || !videoWrap) return;
+    const canvas = canvasRef.current;
+    const dim = dimRef.current;
+    if (!canvas || !dim) return;
 
-    const FADE_ZONE = 0.18; // first 18% of scroll = crossfade zone
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const small = window.matchMedia("(max-width: 767px)").matches || conn?.saveData === true;
+    const set = small ? SETS.sm : SETS.lg;
+    canvas.width = set.w;
+    canvas.height = set.h;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return;
 
-    const onScroll = () => {
-      const scrollTop = window.scrollY;
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (maxScroll <= 0) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frames: HTMLImageElement[] = new Array(set.count);
+    const ready = new Uint8Array(set.count);
+    let disposed = false;
 
-      const progress = Math.min(Math.max(scrollTop / maxScroll, 0), 1);
+    let maxScroll = 1;
+    let target = set.start;
+    let current = set.start;
+    let drawn = -1;
+    let lastDim = -1;
+    let raf: number | null = null;
+    let lastTs = 0;
 
-      // Crossfade: wallpaper fades out, video fades in over first FADE_ZONE
-      const fadeProgress = Math.min(progress / FADE_ZONE, 1);
-      wallpaper.style.opacity = String(1 - fadeProgress);
-      videoWrap.style.opacity = String(fadeProgress);
+    const nearestReady = (i: number) => {
+      if (ready[i]) return i;
+      for (let d = 1; d < set.count; d++) {
+        if (i - d >= 0 && ready[i - d]) return i - d;
+        if (i + d < set.count && ready[i + d]) return i + d;
+      }
+      return -1;
+    };
 
-      // Video time: only start advancing once fade begins
-      if (video.duration && fadeProgress > 0) {
-        const videoProgress = Math.min(Math.max((progress - 0) / 1, 0), 1);
-        const startTime = 2;
-        targetTimeRef.current = startTime + videoProgress * (video.duration - startTime);
+    const draw = (i: number) => {
+      const idx = nearestReady(i);
+      if (idx < 0 || idx === drawn) return;
+      ctx.drawImage(frames[idx], 0, 0, set.w, set.h);
+      drawn = idx;
+      canvas.dataset.ready = "true";
+    };
 
-        if (rafRef.current !== null) return;
-        rafRef.current = requestAnimationFrame(() => {
-          rafRef.current = null;
-          if (video.duration) {
-            video.currentTime = targetTimeRef.current;
-          }
-        });
+    const readScroll = () => {
+      const p = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
+      target = set.start + p * (set.count - 1 - set.start);
+      const d = Math.round(Math.min(p / DIM_ZONE, 1) * 100) / 100;
+      if (d !== lastDim) {
+        lastDim = d;
+        dim.style.opacity = String(d);
       }
     };
 
-    video.addEventListener('loadedmetadata', () => {
-      video.currentTime = 2;
-    });
+    const tick = (ts: number) => {
+      raf = null;
+      const dt = lastTs ? Math.min(ts - lastTs, 64) : 16.67;
+      lastTs = ts;
+      readScroll();
+      const diff = target - current;
+      if (reduceMotion || Math.abs(diff) < 0.05) current = target;
+      else current += diff * (1 - Math.pow(1 - EASE, dt / 16.67));
+      draw(Math.round(current));
+      if (current !== target) raf = requestAnimationFrame(tick);
+      else lastTs = 0;
+    };
 
-    window.addEventListener('scroll', onScroll, { passive: true });
-    // set initial state
-    onScroll();
+    const kick = () => {
+      if (raf === null && !disposed) raf = requestAnimationFrame(tick);
+    };
+    const measure = () => {
+      maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+      kick();
+    };
+
+    // Load order: start frame, then outward from it.
+    const order: number[] = [set.start];
+    for (let d = 1; d < set.count; d++) {
+      if (set.start + d < set.count) order.push(set.start + d);
+      if (set.start - d >= 0) order.push(set.start - d);
+    }
+    let cursor = 0;
+    const loadNext = () => {
+      if (disposed || cursor >= order.length) return;
+      const i = order[cursor++];
+      const img = new Image();
+      img.decoding = "async";
+      img.src = src(set.dir, i);
+      frames[i] = img;
+      img
+        .decode()
+        .catch(() => undefined)
+        .then(() => {
+          if (disposed) return;
+          if (img.naturalWidth) {
+            ready[i] = 1;
+            drawn = -1; // a closer frame may have arrived
+            kick();
+          }
+          loadNext();
+        });
+    };
+    const startLoading = () => {
+      for (let k = 0; k < CONCURRENCY; k++) loadNext();
+    };
+    // first frame right away (it's the hero backdrop), the rest once the browser is idle
+    loadNext();
+    const idle =
+      (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback ??
+      ((cb: () => void) => window.setTimeout(cb, 400));
+    const startWhenIdle = () => idle(startLoading, { timeout: 2000 });
+    if (document.readyState === "complete") startWhenIdle();
+    else window.addEventListener("load", startWhenIdle, { once: true });
+
+    const ro = new ResizeObserver(measure);
+    ro.observe(document.body);
+    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("resize", measure, { passive: true });
+    measure();
 
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      disposed = true;
+      ro.disconnect();
+      window.removeEventListener("scroll", kick);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("load", startWhenIdle);
+      if (raf !== null) cancelAnimationFrame(raf);
     };
   }, []);
 
   return (
-    <div className="fixed inset-0 -z-20 overflow-hidden pointer-events-none">
-
-      {/* ── Tech Wallpaper (shown at top) ── */}
-      <div ref={wallpaperRef} className="absolute inset-0" style={{ transition: 'opacity 0.05s linear' }}>
-        {/* Base dark gradient */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 120% 80% at 50% 40%, oklch(0.05 0 0) 0%, oklch(0 0 0) 60%, oklch(0 0 0) 100%)',
-          }}
-        />
-
-        {/* Circuit grid */}
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: `
-              linear-gradient(oklch(0.62 0.26 29 / 0.12) 1px, transparent 1px),
-              linear-gradient(90deg, oklch(0.62 0.26 29 / 0.12) 1px, transparent 1px)
-            `,
-            backgroundSize: '48px 48px',
-          }}
-        />
-
-        {/* Larger accent grid */}
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: `
-              linear-gradient(oklch(0.45 0.2 29 / 0.07) 1px, transparent 1px),
-              linear-gradient(90deg, oklch(0.45 0.2 29 / 0.07) 1px, transparent 1px)
-            `,
-            backgroundSize: '192px 192px',
-          }}
-        />
-
-        {/* Glowing orbs */}
-        <div
-          className="absolute rounded-full"
-          style={{
-            width: 700,
-            height: 700,
-            top: '-15%',
-            left: '-10%',
-            background: 'radial-gradient(circle, oklch(0.62 0.26 29 / 0.22) 0%, transparent 70%)',
-            filter: 'blur(40px)',
-          }}
-        />
-        <div
-          className="absolute rounded-full"
-          style={{
-            width: 600,
-            height: 600,
-            bottom: '-10%',
-            right: '-8%',
-            background: 'radial-gradient(circle, oklch(0.45 0.2 29 / 0.18) 0%, transparent 70%)',
-            filter: 'blur(50px)',
-          }}
-        />
-        <div
-          className="absolute rounded-full"
-          style={{
-            width: 400,
-            height: 400,
-            top: '30%',
-            left: '55%',
-            background: 'radial-gradient(circle, oklch(0.62 0.26 29 / 0.14) 0%, transparent 70%)',
-            filter: 'blur(60px)',
-          }}
-        />
-
-        {/* Circuit node dots at grid intersections */}
-        {Array.from({ length: 40 }).map((_, i) => (
-          <div
-            key={i}
-            className="absolute rounded-full"
-            style={{
-              width: i % 5 === 0 ? 4 : 2,
-              height: i % 5 === 0 ? 4 : 2,
-              top: `${(i * 7.3) % 100}%`,
-              left: `${(i * 11.7) % 100}%`,
-              background:
-                i % 3 === 0
-                  ? 'oklch(0.45 0.2 29 / 0.8)'
-                  : 'oklch(0.62 0.26 29 / 0.7)',
-              boxShadow:
-                i % 5 === 0
-                  ? '0 0 6px oklch(0.45 0.2 29 / 0.9)'
-                  : '0 0 3px oklch(0.62 0.26 29 / 0.6)',
-            }}
-          />
-        ))}
-
-        {/* Horizontal circuit traces */}
-        {[15, 35, 55, 72, 88].map((top, i) => (
-          <div
-            key={i}
-            className="absolute"
-            style={{
-              top: `${top}%`,
-              left: `${[5, 20, 10, 15, 8][i]}%`,
-              width: `${[30, 25, 40, 20, 35][i]}%`,
-              height: 1,
-              background: `linear-gradient(90deg, transparent, oklch(${i % 2 === 0 ? '0.55 0.3 29' : '0.7 0.3 340'} / 0.4), transparent)`,
-            }}
-          />
-        ))}
-        {[20, 45, 65, 80].map((top, i) => (
-          <div
-            key={i}
-            className="absolute"
-            style={{
-              top: `${top}%`,
-              right: `${[5, 12, 8, 18][i]}%`,
-              width: `${[28, 22, 35, 25][i]}%`,
-              height: 1,
-              background: `linear-gradient(270deg, transparent, oklch(${i % 2 === 0 ? '0.7 0.3 340' : '0.55 0.3 29'} / 0.35), transparent)`,
-            }}
-          />
-        ))}
-
-        {/* Vertical circuit traces */}
-        {[12, 30, 52, 70, 85].map((left, i) => (
-          <div
-            key={i}
-            className="absolute"
-            style={{
-              left: `${left}%`,
-              top: `${[10, 25, 5, 30, 15][i]}%`,
-              width: 1,
-              height: `${[25, 20, 30, 22, 28][i]}%`,
-              background: `linear-gradient(180deg, transparent, oklch(${i % 2 === 0 ? '0.55 0.3 29' : '0.7 0.3 340'} / 0.35), transparent)`,
-            }}
-          />
-        ))}
-
-        {/* "CODE" text watermark */}
-        <div
-          className="absolute inset-0 flex items-center justify-center select-none"
-          style={{ pointerEvents: 'none' }}
-        >
-          <span
-            style={{
-              fontSize: 'clamp(6rem, 20vw, 18rem)',
-              fontWeight: 900,
-              letterSpacing: '-0.05em',
-              background:
-                'linear-gradient(135deg, oklch(0.62 0.26 29 / 0.06), oklch(0.45 0.2 29 / 0.06))',
-              WebkitBackgroundClip: 'text',
-              backgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              userSelect: 'none',
-            }}
-          >
-            &lt;/&gt;
-          </span>
-        </div>
-
-        {/* Vignette */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 80% 80% at 50% 50%, transparent 40%, oklch(0 0 0 / 0.5) 100%)',
-          }}
-        />
-      </div>
-
-      {/* ── Video Layer (fades in as user scrolls) ── */}
-      <div
-        ref={videoWrapRef}
-        className="absolute inset-0"
-        style={{ opacity: 0, transition: 'opacity 0.05s linear' }}
-      >
-        <video
-          ref={videoRef}
-          src="/bg-video.mp4"
-          muted
-          playsInline
-          preload="auto"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-      </div>
-
-      {/* Shared overlay for readability */}
-      <div className="absolute inset-0 bg-black/50" />
+    <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none bg-ink" aria-hidden="true">
+      <canvas
+        ref={canvasRef}
+        width={1280}
+        height={720}
+        className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-1000 data-[ready=true]:opacity-100"
+      />
+      {/* Cinematic grade: base dim, left-to-right falloff, bottom fade, red edge glow */}
+      <div className="absolute inset-0 bg-ink/45" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,oklch(0.11_0_0/0.85)_0%,oklch(0.11_0_0/0.35)_45%,oklch(0.11_0_0/0.15)_70%,oklch(0.11_0_0/0.55)_100%)]" />
+      <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-ink via-ink/60 to-transparent" />
+      <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_0%_100%,oklch(0.62_0.25_28/0.22),transparent_70%)]" />
+      {/* Darkens as you leave the hero so long-form sections stay readable */}
+      <div ref={dimRef} className="absolute inset-0 bg-ink/60 opacity-0 will-change-[opacity]" />
     </div>
   );
 }
