@@ -46,14 +46,14 @@ const projects = [
     year: "2024",
   },
   {
-    title: "Aarna Enterprises",
-    subtitle: "Premium ID accessories manufacturer",
+    title: "Impression Plus",
+    subtitle: "Custom textile printing studio · Est. 2007",
     description:
-      "A professional business website with modern UI/UX and full mobile responsiveness, built for customer engagement, lead generation and a clean showcase of enterprise solutions.",
-    skills: ["Frontend", "HTML/CSS", "JavaScript", "UI/UX", "Responsive"],
-    link: "https://aarnaenterprises-delta.vercel.app/",
-    featured: false,
-    year: "2023",
+      "A cinematic, conversion-focused website for a custom printing studio: lanyards, wristbands, fabrics, belts, laces and banners printed in bulk with pan-India delivery. Includes an animated product showcase, a walkthrough of the printing process and instant WhatsApp quotes.",
+    skills: ["React", "Framer Motion", "GSAP", "UI/UX", "Responsive"],
+    link: "https://www.impressionplusindia.com/",
+    featured: true,
+    year: "2026",
   },
 ];
 
