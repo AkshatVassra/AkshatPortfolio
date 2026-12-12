@@ -5,17 +5,19 @@ import { useEffect, useRef } from "react";
  *
  * Seeking an MP4 on scroll is janky (that clip had a single keyframe), so
  * frames are drawn onto a canvas instead. Phones and Save-Data users get a
- * half-resolution, half-framerate set (~1.2 MB instead of ~3.8 MB).
+ * lighter set. Frames are extracted straight from the source video, upscaled
+ * with Lanczos, sharpened and contrast-graded offline (see public/frames).
  * Frames start loading only after the page is interactive, so they never
  * compete with first paint.
  */
 const SETS = {
-  lg: { dir: "/frames/lg", count: 216, w: 1280, h: 720, start: 43 },
-  sm: { dir: "/frames/sm", count: 108, w: 854, h: 480, start: 21 },
+  lg: { dir: "/frames/lg", count: 120, w: 1920, h: 1080, start: 24 },
+  sm: { dir: "/frames/sm", count: 80, w: 1024, h: 576, start: 16 },
 } as const;
 const EASE = 0.2; // Lenis already smooths the scroll; this only bridges frame steps
 const DIM_ZONE = 0.12; // the scene darkens over the first 12% of the page for text legibility
 const CONCURRENCY = 6;
+const WINDOW = 8; // frames kept decoded on each side of the playhead
 
 const src = (dir: string, i: number) => `${dir}/${String(i + 1).padStart(3, "0")}.webp`;
 
@@ -58,10 +60,44 @@ export function ScrollVideoBackground() {
       return -1;
     };
 
+    // Rolling cache of GPU-ready bitmaps around the playhead, decoded off the main thread,
+    // so drawing a 1080p frame never triggers a synchronous decode mid-scroll.
+    const bitmaps = new Map<number, ImageBitmap>();
+    const pending = new Set<number>();
+    let windowCenter = -1;
+    const refreshWindow = (center: number) => {
+      if (center === windowCenter || typeof createImageBitmap !== "function") return;
+      windowCenter = center;
+      for (const [k, bm] of bitmaps) {
+        if (Math.abs(k - center) > WINDOW) {
+          bm.close();
+          bitmaps.delete(k);
+        }
+      }
+      for (let d = 0; d <= WINDOW; d++) {
+        for (const i of d === 0 ? [center] : [center + d, center - d]) {
+          if (i < 0 || i >= set.count || !ready[i] || bitmaps.has(i) || pending.has(i)) continue;
+          pending.add(i);
+          createImageBitmap(frames[i])
+            .then((bm) => {
+              pending.delete(i);
+              if (disposed || Math.abs(i - windowCenter) > WINDOW) return bm.close();
+              bitmaps.set(i, bm);
+              if (i === Math.round(current) && drawn !== i) {
+                drawn = -1;
+                kick();
+              }
+            })
+            .catch(() => pending.delete(i));
+        }
+      }
+    };
+
     const draw = (i: number) => {
+      refreshWindow(i);
       const idx = nearestReady(i);
       if (idx < 0 || idx === drawn) return;
-      ctx.drawImage(frames[idx], 0, 0, set.w, set.h);
+      ctx.drawImage(bitmaps.get(idx) ?? frames[idx], 0, 0, set.w, set.h);
       drawn = idx;
       canvas.dataset.ready = "true";
     };
@@ -118,6 +154,7 @@ export function ScrollVideoBackground() {
           if (disposed) return;
           if (img.naturalWidth) {
             ready[i] = 1;
+            windowCenter = -1; // let the bitmap cache pick up the new frame
             drawn = -1; // a closer frame may have arrived
             kick();
           }
@@ -149,6 +186,8 @@ export function ScrollVideoBackground() {
       window.removeEventListener("resize", measure);
       window.removeEventListener("load", startWhenIdle);
       if (raf !== null) cancelAnimationFrame(raf);
+      for (const bm of bitmaps.values()) bm.close();
+      bitmaps.clear();
     };
   }, []);
 
@@ -156,17 +195,19 @@ export function ScrollVideoBackground() {
     <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none bg-ink" aria-hidden="true">
       <canvas
         ref={canvasRef}
-        width={1280}
-        height={720}
+        width={1920}
+        height={1080}
         className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-1000 data-[ready=true]:opacity-100"
       />
-      {/* Cinematic grade: base dim, left-to-right falloff, bottom fade, red edge glow */}
-      <div className="absolute inset-0 bg-ink/45" />
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,oklch(0.11_0_0/0.85)_0%,oklch(0.11_0_0/0.35)_45%,oklch(0.11_0_0/0.15)_70%,oklch(0.11_0_0/0.55)_100%)]" />
-      <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-ink via-ink/60 to-transparent" />
-      <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_0%_100%,oklch(0.62_0.25_28/0.22),transparent_70%)]" />
-      {/* Darkens as you leave the hero so long-form sections stay readable */}
-      <div ref={dimRef} className="absolute inset-0 bg-ink/60 opacity-0 will-change-[opacity]" />
+      {/* Grade: keep the subject crisp, darken only where text sits (left + bottom) and the frame edges */}
+      <div className="absolute inset-0 bg-ink/15" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,oklch(0.11_0_0/0.82)_0%,oklch(0.11_0_0/0.45)_30%,oklch(0.11_0_0/0)_55%,oklch(0.11_0_0/0)_75%,oklch(0.11_0_0/0.5)_100%)]" />
+      <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-ink via-ink/50 to-transparent" />
+      <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-ink/70 to-transparent" />
+      <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_60%_40%,transparent_55%,oklch(0.11_0_0/0.55)_100%)]" />
+      <div className="absolute inset-0 mix-blend-screen bg-[radial-gradient(55%_45%_at_0%_100%,oklch(0.62_0.25_28/0.28),transparent_70%)]" />
+      {/* Darkens gently as you leave the hero so long-form sections stay readable */}
+      <div ref={dimRef} className="absolute inset-0 bg-ink/40 opacity-0 will-change-[opacity]" />
     </div>
   );
 }
